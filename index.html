@@ -2736,12 +2736,13 @@
         }
       });
 
-      // Privacy Shield saat tab/jendela kehilangan fokus (penghalang ringan screen capture)
-      register(window, 'blur', () => {
-        document.body.classList.add('viewer-blurred');
-      });
-      register(window, 'focus', () => {
-        document.body.classList.remove('viewer-blurred');
+      // Privacy Shield hanya saat PrintScreen (hindari blur palsu di browser HP)
+      register(document, 'visibilitychange', () => {
+        if (document.hidden) {
+          document.body.classList.add('viewer-blurred');
+        } else {
+          document.body.classList.remove('viewer-blurred');
+        }
       });
     }
 
@@ -2856,9 +2857,9 @@
             </div>
           </header>
 
-          <!-- Pita Informasi Proteksi -->
-          <div class="bg-[#1E3A8A]/90 text-blue-100 text-[11px] sm:text-xs text-center py-1.5 px-3 flex items-center justify-center gap-2">
-            <span>🔒 Dokumen dilindungi watermark personal (${escapeHtml(order.nama)} • ${escapeHtml(order.email)}). Dilarang menyebarkan ulang.</span>
+          <!-- Pita Informasi Akses Aktif -->
+          <div class="bg-[#16A34A]/90 text-white text-[11px] sm:text-xs text-center py-1.5 px-3 flex items-center justify-center gap-2">
+            <span>✓ Akses E-Book Aktif untuk ${escapeHtml(order.nama)} (${escapeHtml(order.email)}) • Khusus pemakaian pribadi.</span>
           </div>
 
           <!-- Area Baca Halaman Penuh (Gulir Vertikal) -->
@@ -4066,9 +4067,24 @@
             return;
           }
 
+          const submitBtn = document.querySelector('#product-crud-form button[type="submit"]');
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = uploadedPdfBytes ? 'Mengunggah PDF ke Cloud...' : 'Menyimpan...';
+          }
+
           const id = existing ? existing.id : generateId('prod');
-          const coverKey = existing ? existing.cover_url : `cover_${id}`;
-          const pdfKey = existing ? existing.file_path : `pdf_${id}`;
+          const ts = Date.now();
+          const coverKey = uploadedCoverDataUrl
+            ? `cover_${id}_${ts}`
+            : existing
+              ? existing.cover_url
+              : `cover_${id}`;
+          const pdfKey = uploadedPdfBytes
+            ? `pdf_${id}_${ts}`
+            : existing
+              ? existing.file_path
+              : `pdf_${id}`;
 
           if (uploadedCoverDataUrl) {
             await PrivateStorage.save(coverKey, uploadedCoverDataUrl);
