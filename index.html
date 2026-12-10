@@ -648,6 +648,7 @@
           path.startsWith('/admin/pesanan') ||
           path.startsWith('/cek-pesanan') ||
           path.startsWith('/bayar/') ||
+          ((docName === 'orders' || docName === 'tokens') && (path === '/' || path.startsWith('/produk/'))) ||
           (docName === 'products' && (path === '/' || path.startsWith('/admin/produk'))) ||
           (docName === 'settings' && path.startsWith('/admin/pengaturan'));
 
@@ -1158,6 +1159,51 @@
       if (changed) DB.saveOrders(orders);
     }
 
+    // Deteksi otomatis pesanan & akses e-book milik perangkat saat ini (tanpa input nama/email ulang)
+    function getDeviceOrders() {
+      const deviceHash = getDeviceHash();
+      const myOrderCodes = new Set(DB.getMyOrders().map((m) => String(m.kode_pesanan || '').toUpperCase()));
+      const sessions = DB.getSessions();
+      const tokens = DB.getTokens();
+      const sessionTokenIds = new Set(
+        sessions.filter((s) => s.device_hash === deviceHash).map((s) => s.token_id)
+      );
+      const sessionOrderIds = new Set(
+        tokens.filter((t) => sessionTokenIds.has(t.id)).map((t) => t.order_id)
+      );
+
+      return DB.getOrders().filter(
+        (o) =>
+          o.buyer_device_hash === deviceHash ||
+          myOrderCodes.has(String(o.kode_pesanan || '').toUpperCase()) ||
+          sessionOrderIds.has(o.id)
+      );
+    }
+
+    function getDeviceAccessForProduct(productId) {
+      const deviceOrders = getDeviceOrders().filter((o) => o.product_id === productId);
+      if (!deviceOrders.length) return null;
+
+      const tokens = DB.getTokens();
+      for (const order of deviceOrders) {
+        if (order.status === 'LUNAS') {
+          const tokenRec = tokens.find((t) => t.order_id === order.id && t.aktif);
+          if (tokenRec) {
+            return { state: 'ACTIVE', order, tokenRec };
+          }
+        }
+      }
+
+      const pending = deviceOrders.find(
+        (o) => o.status === 'MENUNGGU_VERIFIKASI' || o.status === 'MENUNGGU_PEMBAYARAN'
+      );
+      if (pending) {
+        return { state: pending.status, order: pending, tokenRec: null };
+      }
+
+      return null;
+    }
+
     // Definisi Katalog Kedua Novel (0 MDPL Rp30.000 & 3726 MDPL Rp15.000)
     // Catatan: Isi buku berhak cipta tidak disalin langsung ke kode; pratinjau katalog dibuat
     // dan admin dapat mengunggah file PDF resmi berlisensi melalui Panel Admin > Produk PDF.
@@ -1542,10 +1588,15 @@
 
       const cardsHtml = products.length
         ? products
-            .map(
-              (p) => `
-          <article class="bg-white rounded-[12px] border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col overflow-hidden group">
-            <a href="#/produk/${p.id}" class="block relative aspect-[3/4] bg-slate-100 overflow-hidden">
+            .map((p) => {
+              const access = getDeviceAccessForProduct(p.id);
+              const isOwned = access && access.state === 'ACTIVE';
+              const isVerifying = access && access.state === 'MENUNGGU_VERIFIKASI';
+              const targetHref = isOwned ? `#/baca/${access.tokenRec.token}` : `#/produk/${p.id}`;
+
+              return `
+          <article class="bg-white rounded-[12px] border ${isOwned ? 'border-green-300 ring-1 ring-green-100' : 'border-slate-200/80'} shadow-xs hover:shadow-md transition-all flex flex-col overflow-hidden group">
+            <a href="${targetHref}" class="block relative aspect-[3/4] bg-slate-100 overflow-hidden">
               <img
                 data-private-src="${escapeHtml(p.cover_url)}"
                 src="https://placehold.co/450x600/E2E8F0/64748B?text=Memuat..."
@@ -1553,6 +1604,13 @@
                 onerror="this.src='https://placehold.co/450x600/1E3A8A/FFFFFF?text=PDF'"
                 class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
               />
+              ${
+                isOwned
+                  ? `<span class="absolute top-3 left-3 bg-[#16A34A] text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-xs">Sudah Dibeli • Aktif</span>`
+                  : isVerifying
+                    ? `<span class="absolute top-3 left-3 bg-[#D97706] text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-xs">Menunggu Verifikasi</span>`
+                    : ''
+              }
               <span class="absolute top-3 right-3 bg-slate-900/75 backdrop-blur text-white text-xs font-medium px-2.5 py-1 rounded-full">
                 ${p.jumlah_halaman || 1} halaman
               </span>
@@ -1566,17 +1624,17 @@
               </p>
               <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                 <div>
-                  <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Harga</span>
-                  <span class="text-lg font-extrabold text-[#1E3A8A]">${formatRupiah(p.harga)}</span>
+                  <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">${isOwned ? 'Status Akses' : 'Harga'}</span>
+                  <span class="text-lg font-extrabold ${isOwned ? 'text-[#16A34A]' : 'text-[#1E3A8A]'}">${isOwned ? 'Terbuka' : formatRupiah(p.harga)}</span>
                 </div>
-                <a href="#/produk/${p.id}" class="inline-flex items-center justify-center h-11 px-4 rounded-[12px] bg-[#1E3A8A] hover:bg-[#1E40AF] text-white text-sm font-semibold transition">
-                  Lihat Detail
+                <a href="${targetHref}" class="inline-flex items-center justify-center gap-1.5 h-11 px-4 rounded-[12px] ${isOwned ? 'bg-[#16A34A] hover:bg-green-700' : 'bg-[#1E3A8A] hover:bg-[#1E40AF]'} text-white text-sm font-semibold transition">
+                  ${isOwned ? `${Icons.book}<span>Baca Sekarang</span>` : 'Lihat Detail'}
                 </a>
               </div>
             </div>
           </article>
-        `
-            )
+        `;
+            })
             .join('')
         : `
           <div class="col-span-full bg-white rounded-[12px] border border-slate-200 p-10 text-center">
@@ -1699,6 +1757,49 @@
         `
         : '';
 
+      const deviceAccess = getDeviceAccessForProduct(product.id);
+      const isOwned = deviceAccess && deviceAccess.state === 'ACTIVE';
+      const isPending =
+        deviceAccess &&
+        (deviceAccess.state === 'MENUNGGU_VERIFIKASI' || deviceAccess.state === 'MENUNGGU_PEMBAYARAN');
+      const primaryActionHref = isOwned
+        ? `#/baca/${deviceAccess.tokenRec.token}`
+        : isPending
+          ? `#/bayar/${deviceAccess.order.kode_pesanan}`
+          : `#/pesan/${product.id}`;
+      const primaryActionLabel = isOwned
+        ? 'Buka & Baca PDF Sekarang'
+        : isPending
+          ? deviceAccess.state === 'MENUNGGU_VERIFIKASI'
+            ? 'Lihat Status Verifikasi'
+            : 'Lanjutkan Pembayaran'
+          : 'Beli Sekarang';
+      const primaryActionBtnClass = isOwned
+        ? 'bg-[#16A34A] hover:bg-green-700'
+        : 'bg-[#1E3A8A] hover:bg-[#1E40AF]';
+
+      const deviceBannerHtml = isOwned
+        ? `
+          <div class="mt-5 p-4 rounded-[12px] bg-green-50 border border-green-200 flex items-start gap-3">
+            <div class="text-[#16A34A] shrink-0 mt-0.5">${Icons.check}</div>
+            <div class="text-sm text-slate-700 leading-relaxed">
+              <strong class="text-[#16A34A] block mb-0.5">E-Book Sudah Aktif di Perangkat Ini</strong>
+              Perangkatmu terdeteksi sudah membeli e-book ini (Kode: <strong>${escapeHtml(deviceAccess.order.kode_pesanan)}</strong>). Langsung klik tombol di bawah untuk membaca!
+            </div>
+          </div>
+        `
+        : isPending
+          ? `
+            <div class="mt-5 p-4 rounded-[12px] bg-amber-50 border border-amber-200 flex items-start gap-3">
+              <div class="text-[#D97706] shrink-0 mt-0.5">${Icons.shield}</div>
+              <div class="text-sm text-slate-700 leading-relaxed">
+                <strong class="text-[#D97706] block mb-0.5">${deviceAccess.state === 'MENUNGGU_VERIFIKASI' ? 'Pembayaran Sedang Diverifikasi Admin' : 'Pesanan Belum Dibayar'}</strong>
+                Begitu admin menyetujui pesanan <strong>${escapeHtml(deviceAccess.order.kode_pesanan)}</strong>, e-book ini akan langsung terbuka otomatis di perangkat ini.
+              </div>
+            </div>
+          `
+          : '';
+
       app.innerHTML = `
         ${renderPublicHeader('katalog')}
         <main class="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-10 pb-28 sm:pb-12">
@@ -1742,6 +1843,8 @@
 
               ${tocHtml}
 
+              ${deviceBannerHtml}
+
               <!-- Kotak Catatan Wajib (WDD 3.2) -->
               <div class="mt-6 p-4 rounded-[12px] bg-blue-50/70 border border-blue-200/80 flex items-start gap-3">
                 <div class="text-[#1E3A8A] shrink-0 mt-0.5">${Icons.shield}</div>
@@ -1751,10 +1854,11 @@
                 </div>
               </div>
 
-              <!-- Tombol Beli Desktop -->
+              <!-- Tombol Utama Desktop -->
               <div class="hidden sm:block mt-7 pt-2">
-                <a href="#/pesan/${product.id}" class="w-full inline-flex items-center justify-center h-12 px-6 rounded-[12px] bg-[#1E3A8A] hover:bg-[#1E40AF] text-white font-bold text-base shadow-sm transition">
-                  Beli Sekarang
+                <a href="${primaryActionHref}" class="w-full inline-flex items-center justify-center gap-2 h-12 px-6 rounded-[12px] ${primaryActionBtnClass} text-white font-bold text-base shadow-sm transition">
+                  ${isOwned ? Icons.book : ''}
+                  <span>${primaryActionLabel}</span>
                 </a>
               </div>
             </div>
@@ -1764,11 +1868,12 @@
         <!-- Tombol Utama Menempel di Bawah Layar pada HP (WDD 3.2) -->
         <div class="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 px-4 py-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] flex items-center justify-between gap-3">
           <div>
-            <span class="text-[11px] text-slate-500 block">Total Harga</span>
-            <span class="text-lg font-extrabold text-[#1E3A8A]">${formatRupiah(product.harga)}</span>
+            <span class="text-[11px] text-slate-500 block">${isOwned ? 'Akses Perangkat' : 'Total Harga'}</span>
+            <span class="text-lg font-extrabold ${isOwned ? 'text-[#16A34A]' : 'text-[#1E3A8A]'}">${isOwned ? 'Aktif' : formatRupiah(product.harga)}</span>
           </div>
-          <a href="#/pesan/${product.id}" class="flex-1 inline-flex items-center justify-center h-12 px-5 rounded-[12px] bg-[#1E3A8A] hover:bg-[#1E40AF] text-white font-bold text-base transition">
-            Beli Sekarang
+          <a href="${primaryActionHref}" class="flex-1 inline-flex items-center justify-center gap-2 h-12 px-5 rounded-[12px] ${primaryActionBtnClass} text-white font-bold text-base transition">
+            ${isOwned ? Icons.book : ''}
+            <span>${primaryActionLabel}</span>
           </a>
         </div>
 
@@ -1947,6 +2052,7 @@
           kode_unik: kodeUnik,
           total_bayar: Number(product.harga) + kodeUnik,
           status: 'MENUNGGU_PEMBAYARAN',
+          buyer_device_hash: getDeviceHash(),
           bukti_bayar_path: null,
           alasan_tolak: '',
           expired_at: new Date(Date.now() + batasJam * 3600000).toISOString(),
@@ -2285,6 +2391,9 @@
             latestOrders[idx].bukti_bayar_path = proofKey;
             latestOrders[idx].status = 'MENUNGGU_VERIFIKASI';
             latestOrders[idx].alasan_tolak = '';
+            if (!latestOrders[idx].buyer_device_hash) {
+              latestOrders[idx].buyer_device_hash = getDeviceHash();
+            }
             DB.saveOrders(latestOrders);
           }
 
@@ -2301,14 +2410,57 @@
       const preEmail = queryParams.get('email') || '';
       const recentOrders = DB.getMyOrders();
       const settings = DB.getSettings();
+      const deviceOrders = getDeviceOrders();
+      const allProducts = DB.getProducts();
+      const allTokens = DB.getTokens();
+
+      const deviceOrdersHtml = deviceOrders.length
+        ? `
+          <div class="bg-white rounded-[12px] border border-green-200 shadow-xs p-5 sm:p-6 mb-6">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-[#16A34A]">${Icons.shield}</span>
+              <h2 class="text-lg font-extrabold text-[#1E3A8A]">E-Book & Pesanan di Perangkat Ini</h2>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mb-4">Terdeteksi otomatis dari perangkat yang kamu pakai untuk membeli. Tidak perlu mengetik kode atau email.</p>
+            <div class="space-y-3">
+              ${deviceOrders
+                .map((ord) => {
+                  const prod = allProducts.find((p) => p.id === ord.product_id);
+                  const tok = allTokens.find((t) => t.order_id === ord.id && t.aktif);
+                  const isReady = ord.status === 'LUNAS' && tok;
+                  return `
+                    <div class="p-4 rounded-[12px] border ${isReady ? 'border-green-200 bg-green-50/40' : 'border-slate-200 bg-slate-50/60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                          <span class="font-bold text-slate-900 text-sm">${escapeHtml(prod ? prod.judul : 'E-Book PDF')}</span>
+                          ${renderStatusBadge(ord.status)}
+                        </div>
+                        <div class="text-xs text-slate-500">Kode: <strong>${escapeHtml(ord.kode_pesanan)}</strong> • ${formatRupiah(ord.total_bayar)}</div>
+                      </div>
+                      <div class="shrink-0">
+                        ${
+                          isReady
+                            ? `<a href="#/baca/${tok.token}" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#16A34A] hover:bg-green-700 text-white font-bold text-xs sm:text-sm transition">${Icons.book}<span>Buka PDF Sekarang</span></a>`
+                            : `<a href="#/bayar/${ord.kode_pesanan}" class="w-full sm:w-auto inline-flex items-center justify-center h-10 px-4 rounded-[10px] bg-[#1E3A8A] hover:bg-[#1E40AF] text-white font-semibold text-xs sm:text-sm transition">Lihat Status</a>`
+                        }
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `
+        : '';
 
       const app = document.getElementById('app');
       app.innerHTML = `
         ${renderPublicHeader('cek')}
         <main class="flex-1 max-w-2xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-10">
+          ${deviceOrdersHtml}
           <div class="bg-white rounded-[12px] border border-slate-200/80 shadow-xs p-5 sm:p-8">
             <h1 class="text-2xl font-extrabold text-[#1E3A8A] mb-1">Cek Status Pesanan</h1>
-            <p class="text-sm text-slate-500 mb-6">Masukkan kode pesanan dan email yang kamu gunakan saat memesan untuk melihat status atau membuka PDF.</p>
+            <p class="text-sm text-slate-500 mb-6">Buka dari perangkat lain? Masukkan kode pesanan dan email yang kamu gunakan saat memesan untuk melihat status atau membuka PDF.</p>
 
             <form id="check-status-form" class="space-y-4">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -3346,6 +3498,12 @@
           ? `Halo ${order.nama}, pembayaran untuk pesanan ${order.kode_pesanan} (${product ? product.judul : 'PDF'}) sudah diverifikasi! Ini link akses PDF eksklusifmu: ${accessUrl}`
           : `Halo ${order.nama}, terkait pesanan ${order.kode_pesanan} di ${settings.nama_merchant}.`
       );
+      const mailtoSubject = `[${settings.nama_merchant}] Akses E-Book Siap Dibaca — ${order.kode_pesanan}`;
+      const mailtoBody =
+        tokenRec && tokenRec.aktif
+          ? `Halo ${order.nama},\n\nPembayaran untuk pesanan ${order.kode_pesanan} (${product ? product.judul : 'PDF'}) sudah disetujui.\n\nSilakan buka e-book melalui link berikut:\n${accessUrl}\n\nAtau cukup buka kembali website dari perangkat yang dipakai membeli, e-book akan otomatis terbuka.\n\nTerima kasih,\n${settings.nama_merchant}`
+          : `Halo ${order.nama},\n\nTerkait pesanan ${order.kode_pesanan} di ${settings.nama_merchant}.`;
+      const mailtoBuyerHref = `mailto:${encodeURIComponent(order.email)}?subject=${encodeURIComponent(mailtoSubject)}&body=${encodeURIComponent(mailtoBody)}`;
 
       const html = `
         <div class="space-y-6">
@@ -3360,10 +3518,17 @@
                 ${renderStatusBadge(order.status)}
               </div>
             </div>
-            <a href="${waBuyerHref}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-green-50 text-[#16A34A] border border-green-200 font-semibold text-xs hover:bg-green-100 transition">
-              ${Icons.whatsapp}
-              <span>Chat Pembeli via WA</span>
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="${waBuyerHref}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 h-10 px-4 rounded-[10px] bg-green-50 text-[#16A34A] border border-green-200 font-semibold text-xs hover:bg-green-100 transition">
+                ${Icons.whatsapp}
+                <span>${tokenRec && tokenRec.aktif ? 'Kirim Link via WA' : 'Chat Pembeli via WA'}</span>
+              </a>
+              ${
+                tokenRec && tokenRec.aktif
+                  ? `<a href="${mailtoBuyerHref}" class="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10px] bg-blue-50 text-[#1E3A8A] border border-blue-200 font-semibold text-xs hover:bg-blue-100 transition">Kirim via Email</a>`
+                  : ''
+              }
+            </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -3578,7 +3743,7 @@
               link,
             });
 
-            showToast('Pesanan disetujui! Token akses aktif & email telah dikirim.', 'success');
+            showToast('Pesanan disetujui! Akses PDF otomatis aktif di perangkat pembeli.', 'success');
             renderAdminOrderDetailPage(order.kode_pesanan);
           },
         });
