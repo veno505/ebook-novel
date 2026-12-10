@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PustakaPDF — Jual & Baca E-Book PDF Eksklusif</title>
+  <title>Pustaka Novel — Jual & Baca E-Book Novel Eksklusif</title>
 
   <!-- Font Inter sesuai WDD -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -933,7 +933,7 @@
           <text x="36" y="360" fill="#CBD5E1" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500">${safeSub}</text>
           <rect x="36" y="490" width="378" height="1" fill="#FFFFFF" opacity="0.2" />
           <text x="36" y="530" fill="#E2E8F0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700">EDISI DIGITAL EKSKLUSIF</text>
-          <text x="36" y="554" fill="#94A3B8" font-family="Inter, Arial, sans-serif" font-size="12">Dilindungi Watermark Personal • PustakaPDF</text>
+          <text x="36" y="554" fill="#94A3B8" font-family="Inter, Arial, sans-serif" font-size="12">Dilindungi Watermark Personal • Pustaka Novel</text>
         </svg>
       `.trim();
 
@@ -1006,7 +1006,7 @@
       doc.line(48, pageHeight - 95, pageWidth - 48, pageHeight - 95);
       doc.setFontSize(11);
       doc.setTextColor(226, 232, 240);
-      doc.text('Diterbitkan melalui PustakaPDF — Edisi 2026', 48, pageHeight - 68);
+      doc.text('Diterbitkan melalui Pustaka Novel — Edisi 2026', 48, pageHeight - 68);
 
       // Halaman-halaman Materi
       chapters.forEach((ch, idx) => {
@@ -1059,7 +1059,7 @@
         doc.setTextColor(148, 163, 184);
         doc.setFontSize(9.5);
         doc.text(
-          'Dokumen digital berlisensi pribadi. Akses tercatat pada sistem verifikasi PustakaPDF.',
+          'Buku digital berlisensi pribadi. Akses tercatat pada sistem verifikasi Pustaka Novel.',
           48,
           pageHeight - 40
         );
@@ -1104,15 +1104,17 @@
       getSettings() {
         const def = {
           qris_image_path: 'private_qris_default',
-          nama_merchant: 'PustakaPDF',
+          nama_merchant: 'Pustaka Novel',
           batas_waktu_jam: 24,
           maks_perangkat: 2,
           kontak_admin: '081229923834',
           syarat_penggunaan:
-            'PDF ini hanya untuk pemakaian pribadi. Dilarang membagikan atau menjual ulang. Setiap akses tercatat dan diberi watermark atas namamu.\n\nDengan membeli produk digital ini, pembeli menyetujui bahwa file hanya dapat dibaca melalui viewer online di website ini dan tidak disediakan tautan unduh langsung. Pelanggaran berupa penyebaran ulang dapat mengakibatkan pencabutan akses secara permanen tanpa pengembalian dana.',
+            'Buku digital ini hanya untuk pemakaian pribadi. Dilarang membagikan atau menjual ulang. Setiap akses tercatat dan diberi watermark atas namamu.\n\nDengan membeli produk digital ini, pembeli menyetujui bahwa file hanya dapat dibaca melalui viewer online di website ini dan tidak disediakan tautan unduh langsung. Pelanggaran berupa penyebaran ulang dapat mengakibatkan pencabutan akses secara permanen tanpa pengembalian dana.',
         };
         const saved = JSON.parse(SafeStorage.getItem(STORAGE_KEYS.SETTINGS) || 'null');
-        return saved ? { ...def, ...saved } : def;
+        const merged = saved ? { ...def, ...saved } : def;
+        if (merged.nama_merchant === 'PustakaPDF') merged.nama_merchant = 'Pustaka Novel';
+        return merged;
       },
       saveSettings(settings, opts = {}) {
         SafeStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
@@ -1206,7 +1208,7 @@
 
     // Definisi Katalog Kedua Novel (0 MDPL Rp30.000 & 3726 MDPL Rp15.000)
     // Catatan: Isi buku berhak cipta tidak disalin langsung ke kode; pratinjau katalog dibuat
-    // dan admin dapat mengunggah file PDF resmi berlisensi melalui Panel Admin > Produk PDF.
+    // dan admin dapat mengunggah file PDF resmi berlisensi melalui Panel Admin > Novel.
     function getFeaturedNovelsConfig() {
       return [
         {
@@ -1237,11 +1239,11 @@
           chapters: [
             {
               heading: 'Informasi Buku & Lisensi Baca Online',
-              body: 'Judul: 0 MDPL (Sekuel dari 3726 MDPL). Penulis: Nurwina Sari. Tebal edisi cetak: 290 halaman. Dokumen ini adalah pratinjau katalog yang ditampilkan di viewer anti-share PustakaPDF lengkap dengan watermark identitas pembeli di setiap halaman.',
+              body: 'Judul: 0 MDPL (Sekuel dari 3726 MDPL). Penulis: Nurwina Sari. Tebal edisi cetak: 290 halaman. Dokumen ini adalah pratinjau katalog yang ditampilkan di viewer anti-share Pustaka Novel lengkap dengan watermark identitas pembeli di setiap halaman.',
               points: [
                 'Harga katalog ditetapkan sebesar Rp30.000 (belum termasuk 3 digit kode unik QRIS).',
                 'Akses hanya terbuka melalui token unik setelah pembayaran diverifikasi admin.',
-                'Untuk mengganti pratinjau ini dengan file PDF lengkap milikmu, masuk ke Dashboard Admin -> Produk PDF -> klik Ubah pada produk 0 MDPL lalu unggah file PDF.',
+                'Untuk mengganti pratinjau ini dengan file buku lengkap milikmu, masuk ke Dashboard Admin -> Produk Novel -> klik Ubah pada produk 0 MDPL lalu unggah file buku.',
               ],
             },
             {
@@ -1283,11 +1285,11 @@
           chapters: [
             {
               heading: 'Informasi Buku & Lisensi Baca Online',
-              body: 'Judul: 3726 MDPL. Penulis: Nurwina Sari. Tebal edisi cetak: 280 halaman. Dokumen ini merupakan pratinjau katalog yang ditampilkan pada viewer anti-share PustakaPDF dengan watermark personal di setiap halaman.',
+              body: 'Judul: 3726 MDPL. Penulis: Nurwina Sari. Tebal edisi cetak: 280 halaman. Dokumen ini merupakan pratinjau katalog yang ditampilkan pada viewer anti-share Pustaka Novel dengan watermark personal di setiap halaman.',
               points: [
                 'Harga katalog ditetapkan sebesar Rp15.000 (belum termasuk 3 digit kode unik QRIS).',
                 'Akses hanya terbuka melalui token unik per pembeli dengan batas maksimal perangkat aktif.',
-                'Untuk melampirkan file PDF lengkap berlisensi milikmu, buka Dashboard Admin -> Produk PDF -> klik Ubah pada produk 3726 MDPL lalu unggah file PDF.',
+                'Untuk melampirkan file buku lengkap berlisensi milikmu, buka Dashboard Admin -> Produk Novel -> klik Ubah pada produk 3726 MDPL lalu unggah file buku.',
               ],
             },
             {
@@ -1506,7 +1508,7 @@
     // Header Publik (WDD 3.1)
     function renderPublicHeader(activeRoute = '') {
       const settings = DB.getSettings();
-      const waHref = buildWhatsAppLink(settings.kontak_admin, `Halo admin ${settings.nama_merchant}, saya ingin bertanya tentang produk PDF.`);
+      const waHref = buildWhatsAppLink(settings.kontak_admin, `Halo admin ${settings.nama_merchant}, saya ingin bertanya tentang novel digital.`);
       const isAdmin = DB.isAdminLoggedIn();
 
       return `
@@ -1518,7 +1520,7 @@
               </div>
               <div class="leading-tight">
                 <span class="font-extrabold text-[#1E3A8A] text-lg tracking-tight block">${escapeHtml(settings.nama_merchant)}</span>
-                <span class="text-[11px] text-slate-500 hidden sm:block">E-Book PDF Resmi & Anti-Share</span>
+                <span class="text-[11px] text-slate-500 hidden sm:block">E-Book Novel Resmi & Anti-Share</span>
               </div>
             </a>
 
@@ -1569,10 +1571,10 @@
           if (dataUrl) {
             img.src = dataUrl;
           } else {
-            img.src = `https://placehold.co/450x600/1E3A8A/FFFFFF?text=PDF`;
+            img.src = `https://placehold.co/450x600/1E3A8A/FFFFFF?text=NOVEL`;
           }
         } catch (err) {
-          img.src = `https://placehold.co/450x600/1E3A8A/FFFFFF?text=PDF`;
+          img.src = `https://placehold.co/450x600/1E3A8A/FFFFFF?text=NOVEL`;
         }
       }
     }
@@ -1601,7 +1603,7 @@
                 data-private-src="${escapeHtml(p.cover_url)}"
                 src="https://placehold.co/450x600/E2E8F0/64748B?text=Memuat..."
                 alt="${escapeHtml(p.judul)}"
-                onerror="this.src='https://placehold.co/450x600/1E3A8A/FFFFFF?text=PDF'"
+                onerror="this.src='https://placehold.co/450x600/1E3A8A/FFFFFF?text=NOVEL'"
                 class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
               />
               ${
@@ -1638,7 +1640,7 @@
             .join('')
         : `
           <div class="col-span-full bg-white rounded-[12px] border border-slate-200 p-10 text-center">
-            <p class="text-slate-500">Belum ada produk PDF yang aktif saat ini.</p>
+            <p class="text-slate-500">Belum ada novel yang aktif saat ini.</p>
           </div>
         `;
 
@@ -1655,7 +1657,7 @@
                   <span>Baca Online Eksklusif • Pembayaran QRIS Praktis</span>
                 </div>
                 <h1 class="text-2xl sm:text-4xl font-extrabold text-[#1E3A8A] tracking-tight leading-tight mb-3">
-                  Katalog E-Book PDF Praktis & Terpercaya
+                  Katalog Novel Digital Eksklusif & Terpercaya
                 </h1>
                 <p class="text-base text-slate-600 leading-relaxed mb-6">
                   Pilih panduan digital terbaik dari ${escapeHtml(settings.nama_merchant)}, bayar mudah lewat QRIS, dan baca langsung secara online dengan akses personal yang aman.
@@ -1665,7 +1667,7 @@
                     Jelajahi Katalog
                   </button>
                   <a href="#/cek-pesanan" class="inline-flex items-center justify-center h-12 px-5 rounded-[12px] bg-white border border-slate-300 hover:border-[#1E3A8A] text-slate-700 hover:text-[#1E3A8A] font-semibold text-sm sm:text-base transition">
-                    Cek Status & Buka PDF
+                    Cek Status & Buka Novel
                   </a>
                 </div>
               </div>
@@ -1692,7 +1694,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 text-sm">
                 <div class="p-4 rounded-[12px] bg-[#F8FAFC] border border-slate-100">
                   <span class="w-7 h-7 rounded-full bg-[#1E3A8A] text-white font-bold text-xs inline-flex items-center justify-center mb-2.5">1</span>
-                  <h4 class="font-bold text-slate-900 mb-1">Pilih PDF & Isi Data</h4>
+                  <h4 class="font-bold text-slate-900 mb-1">Pilih Novel & Isi Data</h4>
                   <p class="text-slate-600">Masukkan nama, email, dan nomor WhatsApp aktif.</p>
                 </div>
                 <div class="p-4 rounded-[12px] bg-[#F8FAFC] border border-slate-100">
@@ -1729,7 +1731,7 @@
           ${renderPublicHeader()}
           <main class="flex-1 max-w-2xl mx-auto px-4 py-16 text-center">
             <h1 class="text-2xl font-bold text-slate-900 mb-2">Produk Tidak Ditemukan</h1>
-            <p class="text-slate-600 mb-6">PDF yang kamu cari mungkin sudah dinonaktifkan atau tautannya keliru.</p>
+            <p class="text-slate-600 mb-6">Novel yang kamu cari mungkin sudah dinonaktifkan atau tautannya keliru.</p>
             <a href="#/" class="inline-flex items-center justify-center h-12 px-6 rounded-[12px] bg-[#1E3A8A] text-white font-semibold">Kembali ke Katalog</a>
           </main>
           ${renderPublicFooter()}
@@ -1740,7 +1742,7 @@
       const tocHtml = (product.daftar_isi && product.daftar_isi.length)
         ? `
           <div class="mt-6">
-            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">Ringkasan Isi PDF</h3>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">Ringkasan Isi Novel</h3>
             <ul class="space-y-2.5">
               ${product.daftar_isi
                 .map(
@@ -1768,7 +1770,7 @@
           ? `#/bayar/${deviceAccess.order.kode_pesanan}`
           : `#/pesan/${product.id}`;
       const primaryActionLabel = isOwned
-        ? 'Buka & Baca PDF Sekarang'
+        ? 'Buka & Baca Novel Sekarang'
         : isPending
           ? deviceAccess.state === 'MENUNGGU_VERIFIKASI'
             ? 'Lihat Status Verifikasi'
@@ -1824,7 +1826,7 @@
             <!-- Info & Deskripsi -->
             <div class="md:col-span-7 flex flex-col">
               <div class="flex flex-wrap items-center gap-2 mb-3">
-                <span class="px-2.5 py-1 rounded-full bg-blue-50 text-[#1E3A8A] text-xs font-semibold">Format PDF Online</span>
+                <span class="px-2.5 py-1 rounded-full bg-blue-50 text-[#1E3A8A] text-xs font-semibold">Format Novel Online</span>
                 <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">${product.jumlah_halaman || 1} Halaman</span>
               </div>
 
@@ -1903,13 +1905,13 @@
 
           <div class="bg-white rounded-[12px] border border-slate-200/80 shadow-xs p-5 sm:p-8">
             <h1 class="text-2xl font-extrabold text-[#1E3A8A] mb-1">Form Pemesanan</h1>
-            <p class="text-sm text-slate-500 mb-6">Isi data dirimu untuk pembuatan nominal unik & watermark akses PDF.</p>
+            <p class="text-sm text-slate-500 mb-6">Isi data dirimu untuk pembuatan nominal unik & watermark akses novel.</p>
 
             <!-- Ringkasan Produk -->
             <div class="flex items-center gap-4 p-4 rounded-[12px] bg-[#F8FAFC] border border-slate-200/70 mb-6">
               <img
                 data-private-src="${escapeHtml(product.cover_url)}"
-                src="https://placehold.co/90x120/E2E8F0/64748B?text=PDF"
+                src="https://placehold.co/90x120/E2E8F0/64748B?text=NOVEL"
                 alt=""
                 class="w-14 h-20 object-cover rounded-lg border border-slate-200 shrink-0"
               />
@@ -1945,7 +1947,7 @@
                   placeholder="nama@email.com"
                   class="w-full h-12 px-4 rounded-[12px] border border-slate-300 focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-100 outline-none text-base transition"
                 />
-                <p class="text-xs text-slate-400 mt-1">Link akses PDF & watermark akan menggunakan email ini.</p>
+                <p class="text-xs text-slate-400 mt-1">Link akses novel & watermark akan menggunakan email ini.</p>
                 <p id="err-email" class="hidden text-xs text-[#DC2626] mt-1 font-medium"></p>
               </div>
 
@@ -1971,7 +1973,7 @@
               <div>
                 <label class="flex items-start gap-3 cursor-pointer select-none">
                   <input id="f-agree" type="checkbox" class="mt-1 w-4 h-4 rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A]" />
-                  <span class="text-sm text-slate-700">Saya setuju dengan syarat penggunaan dan memahami bahwa PDF hanya dibaca online dengan watermark pribadi.</span>
+                  <span class="text-sm text-slate-700">Saya setuju dengan syarat penggunaan dan memahami bahwa novel hanya dibaca online dengan watermark pribadi.</span>
                 </label>
                 <p id="err-agree" class="hidden text-xs text-[#DC2626] mt-1 font-medium"></p>
               </div>
@@ -2138,7 +2140,7 @@
               <div class="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 text-sm">
                 <div>
                   <span class="text-slate-500 block text-xs">Produk</span>
-                  <span class="font-bold text-slate-900">${escapeHtml(product ? product.judul : 'Produk PDF')}</span>
+                  <span class="font-bold text-slate-900">${escapeHtml(product ? product.judul : 'Novel')}</span>
                 </div>
                 <div class="text-right">
                   <span class="text-slate-500 block text-xs">Pembeli</span>
@@ -2172,9 +2174,9 @@
                   <div class="p-5 rounded-[12px] bg-green-50 border border-green-200 text-center space-y-3">
                     <div class="inline-flex">${renderStatusBadge('LUNAS')}</div>
                     <h2 class="text-lg font-bold text-slate-900">Pembayaran Sudah Diverifikasi!</h2>
-                    <p class="text-sm text-slate-700">Akses PDF personalmu sudah aktif dan siap dibaca online.</p>
+                    <p class="text-sm text-slate-700">Akses novel personalmu sudah aktif dan siap dibaca online.</p>
                     <a href="#/cek-pesanan?kode=${encodeURIComponent(order.kode_pesanan)}&email=${encodeURIComponent(order.email)}" class="inline-flex items-center justify-center h-12 px-6 rounded-[12px] bg-[#16A34A] hover:bg-green-700 text-white font-bold text-sm transition">
-                      Lihat & Buka PDF
+                      Lihat & Buka Novel
                     </a>
                   </div>
                 `
@@ -2183,7 +2185,7 @@
                   <div class="p-5 rounded-[12px] bg-slate-100 border border-slate-200 text-center space-y-3">
                     <div class="inline-flex">${renderStatusBadge('KEDALUWARSA')}</div>
                     <h2 class="text-lg font-bold text-slate-900">Batas Waktu Pembayaran Berakhir</h2>
-                    <p class="text-sm text-slate-600">Silakan buat pesanan baru dari katalog jika masih ingin membeli PDF ini.</p>
+                    <p class="text-sm text-slate-600">Silakan buat pesanan baru dari katalog jika masih ingin membeli novel ini.</p>
                     <a href="#/" class="inline-flex items-center justify-center h-11 px-5 rounded-[12px] bg-[#1E3A8A] text-white font-semibold text-sm">Kembali ke Katalog</a>
                   </div>
                 `
@@ -2432,7 +2434,7 @@
                     <div class="p-4 rounded-[12px] border ${isReady ? 'border-green-200 bg-green-50/40' : 'border-slate-200 bg-slate-50/60'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2 mb-1">
-                          <span class="font-bold text-slate-900 text-sm">${escapeHtml(prod ? prod.judul : 'E-Book PDF')}</span>
+                          <span class="font-bold text-slate-900 text-sm">${escapeHtml(prod ? prod.judul : 'E-Book Novel')}</span>
                           ${renderStatusBadge(ord.status)}
                         </div>
                         <div class="text-xs text-slate-500">Kode: <strong>${escapeHtml(ord.kode_pesanan)}</strong> • ${formatRupiah(ord.total_bayar)}</div>
@@ -2440,7 +2442,7 @@
                       <div class="shrink-0">
                         ${
                           isReady
-                            ? `<a href="#/baca/${tok.token}" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#16A34A] hover:bg-green-700 text-white font-bold text-xs sm:text-sm transition">${Icons.book}<span>Buka PDF Sekarang</span></a>`
+                            ? `<a href="#/baca/${tok.token}" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[10px] bg-[#16A34A] hover:bg-green-700 text-white font-bold text-xs sm:text-sm transition">${Icons.book}<span>Buka Novel Sekarang</span></a>`
                             : `<a href="#/bayar/${ord.kode_pesanan}" class="w-full sm:w-auto inline-flex items-center justify-center h-10 px-4 rounded-[10px] bg-[#1E3A8A] hover:bg-[#1E40AF] text-white font-semibold text-xs sm:text-sm transition">Lihat Status</a>`
                         }
                       </div>
@@ -2460,7 +2462,7 @@
           ${deviceOrdersHtml}
           <div class="bg-white rounded-[12px] border border-slate-200/80 shadow-xs p-5 sm:p-8">
             <h1 class="text-2xl font-extrabold text-[#1E3A8A] mb-1">Cek Status Pesanan</h1>
-            <p class="text-sm text-slate-500 mb-6">Buka dari perangkat lain? Masukkan kode pesanan dan email yang kamu gunakan saat memesan untuk melihat status atau membuka PDF.</p>
+            <p class="text-sm text-slate-500 mb-6">Buka dari perangkat lain? Masukkan kode pesanan dan email yang kamu gunakan saat memesan untuk melihat status atau membuka novel.</p>
 
             <form id="check-status-form" class="space-y-4">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2579,8 +2581,8 @@
           const accessUrl = buildAccessLink(tokenRec.token);
           actionBlock = `
             <div class="p-4 rounded-[12px] bg-green-50 border border-green-200 text-sm text-slate-700 mb-4 space-y-2">
-              <div class="font-bold text-[#16A34A]">Akses PDF Aktif!</div>
-              <p>Gunakan tombol di bawah untuk membaca PDF secara online dengan watermark personal atas namamu (maksimal ${tokenRec.maks_perangkat} perangkat).</p>
+              <div class="font-bold text-[#16A34A]">Akses Novel Aktif!</div>
+              <p>Gunakan tombol di bawah untuk membaca novel secara online dengan watermark personal atas namamu (maksimal ${tokenRec.maks_perangkat} perangkat).</p>
               <div class="flex items-center gap-2 pt-1">
                 <input type="text" readonly value="${escapeHtml(accessUrl)}" class="flex-1 h-9 px-3 rounded-lg bg-white border border-green-200 text-xs text-slate-600" />
                 <button type="button" onclick="copyToClipboard('${escapeHtml(accessUrl)}', 'Link akses unik disalin!')" class="h-9 px-3 rounded-lg bg-white border border-green-300 text-[#16A34A] text-xs font-semibold hover:bg-green-100">Salin Link</button>
@@ -2588,7 +2590,7 @@
             </div>
             <a href="#/baca/${tokenRec.token}" class="w-full inline-flex items-center justify-center gap-2 h-12 rounded-[12px] bg-[#16A34A] hover:bg-green-700 text-white font-bold text-base shadow-sm transition">
               ${Icons.book}
-              <span>Buka PDF Sekarang</span>
+              <span>Buka Novel Sekarang</span>
             </a>
           `;
         } else if (order.status === 'DITOLAK') {
@@ -2867,7 +2869,7 @@
             <div id="pdf-pages-container" class="pdf-pages-container max-w-4xl mx-auto space-y-5 flex flex-col items-center">
               <div class="py-20 text-center text-slate-300">
                 <div class="w-10 h-10 border-4 border-blue-400 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-                <p class="text-sm font-medium">Memuat dokumen PDF terenkripsi & menerapkan watermark...</p>
+                <p class="text-sm font-medium">Memuat halaman novel & menerapkan watermark...</p>
               </div>
             </div>
           </main>
@@ -2881,8 +2883,8 @@
       if (!pdfBytes) {
         document.getElementById('pdf-pages-container').innerHTML = `
           <div class="bg-slate-800 border border-slate-700 rounded-[12px] p-8 text-center max-w-md">
-            <p class="font-bold text-white mb-2">File PDF Tidak Tersedia</p>
-            <p class="text-sm text-slate-400">Admin perlu mengunggah ulang file PDF pada produk ini.</p>
+            <p class="font-bold text-white mb-2">File Buku Tidak Tersedia</p>
+            <p class="text-sm text-slate-400">Admin perlu mengunggah ulang file buku pada produk ini.</p>
           </div>
         `;
         return;
@@ -3032,7 +3034,7 @@
         console.error(err);
         document.getElementById('pdf-pages-container').innerHTML = `
           <div class="bg-slate-800 border border-red-500/40 rounded-[12px] p-6 text-center max-w-md">
-            <p class="font-bold text-red-300 mb-2">Gagal Merender Dokumen PDF</p>
+            <p class="font-bold text-red-300 mb-2">Gagal Memuat Halaman Buku</p>
             <p class="text-xs text-slate-300">${escapeHtml(err.message || 'Terjadi kesalahan saat membaca berkas.')}</p>
           </div>
         `;
@@ -3059,7 +3061,7 @@
                 ${Icons.lock}
               </div>
               <h1 class="text-2xl font-extrabold text-[#1E3A8A]">Login Admin</h1>
-              <p class="text-sm text-slate-500 mt-1">Kelola katalog PDF & verifikasi QRIS ${escapeHtml(settings.nama_merchant)}</p>
+              <p class="text-sm text-slate-500 mt-1">Kelola katalog novel & verifikasi QRIS ${escapeHtml(settings.nama_merchant)}</p>
             </div>
 
             <form id="admin-login-form" class="space-y-4">
@@ -3110,7 +3112,7 @@
       const navItems = [
         { key: 'dashboard', label: 'Dashboard', href: '#/admin/dashboard', icon: Icons.dashboard },
         { key: 'pesanan', label: 'Pesanan', href: '#/admin/pesanan', icon: Icons.orders, badge: pendingCount },
-        { key: 'produk', label: 'Produk PDF', href: '#/admin/produk', icon: Icons.book },
+        { key: 'produk', label: 'Produk Novel', href: '#/admin/produk', icon: Icons.book },
         { key: 'pengaturan', label: 'Pengaturan', href: '#/admin/pengaturan', icon: Icons.settings },
       ];
 
@@ -3221,10 +3223,10 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 class="text-2xl font-extrabold text-[#1E3A8A]">Dashboard Admin</h1>
-              <p class="text-sm text-slate-500">Ringkasan penjualan PDF dan antrean verifikasi pembayaran QRIS.</p>
+              <p class="text-sm text-slate-500">Ringkasan penjualan novel dan antrean verifikasi pembayaran QRIS.</p>
             </div>
             <a href="#/admin/produk" class="inline-flex items-center justify-center h-11 px-4 rounded-[12px] bg-[#1E3A8A] hover:bg-[#1E40AF] text-white text-sm font-semibold transition">
-              + Kelola Produk PDF
+              + Kelola Produk Novel
             </a>
           </div>
 
@@ -3496,13 +3498,13 @@
       const waBuyerHref = buildWhatsAppLink(
         order.whatsapp,
         tokenRec && tokenRec.aktif
-          ? `Halo ${order.nama}, pembayaran untuk pesanan ${order.kode_pesanan} (${product ? product.judul : 'PDF'}) sudah diverifikasi! Ini link akses PDF eksklusifmu: ${accessUrl}`
+          ? `Halo ${order.nama}, pembayaran untuk pesanan ${order.kode_pesanan} (${product ? product.judul : 'Novel'}) sudah diverifikasi! Ini link akses novel eksklusifmu: ${accessUrl}`
           : `Halo ${order.nama}, terkait pesanan ${order.kode_pesanan} di ${settings.nama_merchant}.`
       );
       const mailtoSubject = `[${settings.nama_merchant}] Akses E-Book Siap Dibaca — ${order.kode_pesanan}`;
       const mailtoBody =
         tokenRec && tokenRec.aktif
-          ? `Halo ${order.nama},\n\nPembayaran untuk pesanan ${order.kode_pesanan} (${product ? product.judul : 'PDF'}) sudah disetujui.\n\nSilakan buka e-book melalui link berikut:\n${accessUrl}\n\nAtau cukup buka kembali website dari perangkat yang dipakai membeli, e-book akan otomatis terbuka.\n\nTerima kasih,\n${settings.nama_merchant}`
+          ? `Halo ${order.nama},\n\nPembayaran untuk pesanan ${order.kode_pesanan} (${product ? product.judul : 'Novel'}) sudah disetujui.\n\nSilakan buka e-book melalui link berikut:\n${accessUrl}\n\nAtau cukup buka kembali website dari perangkat yang dipakai membeli, e-book akan otomatis terbuka.\n\nTerima kasih,\n${settings.nama_merchant}`
           : `Halo ${order.nama},\n\nTerkait pesanan ${order.kode_pesanan} di ${settings.nama_merchant}.`;
       const mailtoBuyerHref = `mailto:${encodeURIComponent(order.email)}?subject=${encodeURIComponent(mailtoSubject)}&body=${encodeURIComponent(mailtoBody)}`;
 
@@ -3583,7 +3585,7 @@
                     <dd class="font-semibold text-slate-900 mt-0.5">${formatDateTime(order.dibuat_pada)}</dd>
                   </div>
                   <div class="sm:col-span-2 pt-3 border-t border-slate-100">
-                    <dt class="text-xs text-slate-400">Produk PDF</dt>
+                    <dt class="text-xs text-slate-400">Novel</dt>
                     <dd class="font-bold text-[#1E3A8A] mt-0.5">${escapeHtml(product ? product.judul : '-')}</dd>
                   </div>
                   ${
@@ -3704,7 +3706,7 @@
       window.adminApproveOrder = (orderId) => {
         openConfirmModal({
           title: 'Setujui Pembayaran?',
-          message: `Pastikan dana sebesar ${formatRupiah(order.total_bayar)} sudah benar-benar masuk ke mutasi rekening/QRIS kamu. Akses PDF akan langsung aktif untuk ${order.nama}.`,
+          message: `Pastikan dana sebesar ${formatRupiah(order.total_bayar)} sudah benar-benar masuk ke mutasi rekening/QRIS kamu. Akses novel akan langsung aktif untuk ${order.nama}.`,
           confirmText: 'Ya, Dana Sudah Masuk',
           confirmClass: 'bg-[#16A34A] hover:bg-green-700',
           onConfirm: () => {
@@ -3740,11 +3742,11 @@
             const link = buildAccessLink(tok.token);
             DB.addEmailLog({
               to: orders[idx].email,
-              subject: `[${settings.nama_merchant}] Akses PDF Siap Dibaca — ${orders[idx].kode_pesanan}`,
+              subject: `[${settings.nama_merchant}] Akses Novel Siap Dibaca — ${orders[idx].kode_pesanan}`,
               link,
             });
 
-            showToast('Pesanan disetujui! Akses PDF otomatis aktif di perangkat pembeli.', 'success');
+            showToast('Pesanan disetujui! Akses novel otomatis aktif di perangkat pembeli.', 'success');
             renderAdminOrderDetailPage(order.kode_pesanan);
           },
         });
@@ -3792,7 +3794,7 @@
         const link = buildAccessLink(tok.token);
         DB.addEmailLog({
           to: order.email,
-          subject: `[Kirim Ulang] Akses PDF — ${order.kode_pesanan}`,
+          subject: `[Kirim Ulang] Akses Novel — ${order.kode_pesanan}`,
           link,
         });
         showToast(`Link akses dikirim ulang ke ${order.email}!`, 'success');
@@ -3802,7 +3804,7 @@
       window.adminRevokeAccess = (orderId) => {
         openConfirmModal({
           title: 'Cabut Akses Pembeli?',
-          message: 'Token akses akan langsung dinonaktifkan. Pembeli tidak akan bisa lagi membuka PDF menggunakan link tersebut.',
+          message: 'Token akses akan langsung dinonaktifkan. Pembeli tidak akan bisa lagi membuka novel menggunakan link tersebut.',
           confirmText: 'Ya, Cabut Akses',
           confirmClass: 'bg-[#DC2626] hover:bg-red-700',
           onConfirm: () => {
@@ -3868,7 +3870,7 @@
             <div class="bg-white rounded-[12px] border border-slate-200/80 shadow-xs p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <img
                 data-private-src="${escapeHtml(p.cover_url)}"
-                src="https://placehold.co/90x120/E2E8F0/64748B?text=PDF"
+                src="https://placehold.co/90x120/E2E8F0/64748B?text=NOVEL"
                 alt=""
                 class="w-16 h-22 aspect-[3/4] object-cover rounded-lg border border-slate-200 shrink-0"
               />
@@ -3903,8 +3905,8 @@
         <div class="space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h1 class="text-2xl font-extrabold text-[#1E3A8A]">Kelola Produk PDF</h1>
-              <p class="text-sm text-slate-500">Unggah file PDF asli ke storage privat, atur cover, dan kelola harga jual.</p>
+              <h1 class="text-2xl font-extrabold text-[#1E3A8A]">Kelola Produk Novel</h1>
+              <p class="text-sm text-slate-500">Unggah file buku ke storage privat, atur cover, dan kelola harga jual.</p>
             </div>
             <button type="button" onclick="openProductFormModal(null)" class="inline-flex items-center justify-center h-11 px-5 rounded-[12px] bg-[#1E3A8A] hover:bg-[#1E40AF] text-white text-sm font-bold transition">
               + Tambah Produk
@@ -3934,7 +3936,7 @@
 
       window.deleteProduct = (id) => {
         openConfirmModal({
-          title: 'Hapus Produk PDF?',
+          title: 'Hapus Produk Novel?',
           message: 'Produk akan dihapus dari katalog. Pesanan lama yang sudah lunas tidak akan terhapus riwayatnya.',
           confirmText: 'Ya, Hapus',
           confirmClass: 'bg-[#DC2626] hover:bg-red-700',
@@ -3950,18 +3952,18 @@
       window.openProductFormModal = (productId) => {
         const existing = productId ? DB.getProducts().find((p) => p.id === productId) : null;
         openModal({
-          title: existing ? 'Ubah Produk PDF' : 'Tambah Produk PDF Baru',
+          title: existing ? 'Ubah Produk Novel' : 'Tambah Produk Novel Baru',
           maxWidth: 'max-w-xl',
           bodyHtml: `
             <form id="product-crud-form" class="space-y-4">
               <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-1">Judul E-Book PDF <span class="text-[#DC2626]">*</span></label>
+                <label class="block text-sm font-semibold text-slate-700 mb-1">Judul E-Book Novel <span class="text-[#DC2626]">*</span></label>
                 <input id="p-judul" type="text" required value="${escapeHtml(existing ? existing.judul : '')}" placeholder="Contoh: Panduan Freelance 2026" class="w-full h-11 px-3.5 rounded-[10px] border border-slate-300 focus:border-[#1E3A8A] outline-none" />
               </div>
 
               <div>
                 <label class="block text-sm font-semibold text-slate-700 mb-1">Deskripsi Produk <span class="text-[#DC2626]">*</span></label>
-                <textarea id="p-desc" rows="3" required placeholder="Jelaskan manfaat utama PDF ini..." class="w-full p-3 rounded-[10px] border border-slate-300 focus:border-[#1E3A8A] outline-none">${escapeHtml(existing ? existing.deskripsi : '')}</textarea>
+                <textarea id="p-desc" rows="3" required placeholder="Jelaskan sinopsis atau ringkasan novel ini..." class="w-full p-3 rounded-[10px] border border-slate-300 focus:border-[#1E3A8A] outline-none">${escapeHtml(existing ? existing.deskripsi : '')}</textarea>
               </div>
 
               <div>
@@ -3987,9 +3989,9 @@
                   <p class="text-[11px] text-slate-400 mt-1">${existing ? 'Biarkan kosong jika tidak diganti.' : 'Kosongkan untuk cover otomatis.'}</p>
                 </div>
                 <div>
-                  <label class="block text-sm font-semibold text-slate-700 mb-1">Unggah File PDF Privat ${existing ? '' : '<span class="text-[#DC2626]">*</span>'}</label>
+                  <label class="block text-sm font-semibold text-slate-700 mb-1">Unggah File Buku ${existing ? '' : '<span class="text-[#DC2626]">*</span>'}</label>
                   <input id="p-pdf" type="file" accept="application/pdf" class="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-[#1E3A8A] file:font-semibold" />
-                  <p id="p-pdf-status" class="text-[11px] text-slate-400 mt-1">${existing ? 'File PDF sudah tersimpan aman.' : 'Jumlah halaman terdeteksi otomatis.'}</p>
+                  <p id="p-pdf-status" class="text-[11px] text-slate-400 mt-1">${existing ? 'File buku sudah tersimpan aman.' : 'Jumlah halaman terdeteksi otomatis.'}</p>
                 </div>
               </div>
 
@@ -4026,18 +4028,18 @@
           const statusEl = document.getElementById('p-pdf-status');
           if (!file) return;
           try {
-            statusEl.textContent = 'Membaca file PDF...';
+            statusEl.textContent = 'Membaca file buku...';
             const buf = await file.arrayBuffer();
             uploadedPdfBytes = buf;
             // Deteksi jumlah halaman otomatis via PDF.js
             const copy = buf.slice(0);
             const pdf = await window.pdfjsLib.getDocument({ data: copy, disableWorker: true }).promise;
             document.getElementById('p-halaman').value = pdf.numPages;
-            statusEl.textContent = `✓ PDF valid (${pdf.numPages} halaman terdeteksi)`;
+            statusEl.textContent = `✓ File buku valid (${pdf.numPages} halaman terdeteksi)`;
             statusEl.className = 'text-[11px] text-[#16A34A] font-semibold mt-1';
           } catch (err) {
             uploadedPdfBytes = null;
-            statusEl.textContent = 'File PDF tidak valid atau rusak.';
+            statusEl.textContent = 'File buku tidak valid atau rusak.';
             statusEl.className = 'text-[11px] text-[#DC2626] font-semibold mt-1';
           }
         });
@@ -4062,7 +4064,7 @@
           }
 
           if (!existing && !uploadedPdfBytes) {
-            errEl.textContent = 'Silakan unggah file PDF asli untuk produk baru.';
+            errEl.textContent = 'Silakan unggah file buku untuk produk baru.';
             errEl.classList.remove('hidden');
             return;
           }
@@ -4070,7 +4072,7 @@
           const submitBtn = document.querySelector('#product-crud-form button[type="submit"]');
           if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = uploadedPdfBytes ? 'Mengunggah PDF ke Cloud...' : 'Menyimpan...';
+            submitBtn.textContent = uploadedPdfBytes ? 'Mengunggah buku ke Cloud...' : 'Menyimpan...';
           }
 
           const id = existing ? existing.id : generateId('prod');
@@ -4094,7 +4096,7 @@
               createCoverSvgDataUrl({
                 title: judul,
                 subtitle: 'Edisi Digital Resmi',
-                badge: 'E-BOOK PDF',
+                badge: 'E-BOOK NOVEL',
                 bgStart: '#1E3A8A',
                 bgEnd: '#0F172A',
                 accent: '#38BDF8',
@@ -4224,7 +4226,7 @@
         e.preventDefault();
         const updated = {
           ...s,
-          nama_merchant: document.getElementById('set-merchant').value.trim() || 'PustakaPDF',
+          nama_merchant: document.getElementById('set-merchant').value.trim() || 'Pustaka Novel',
           kontak_admin: document.getElementById('set-wa').value.trim(),
           batas_waktu_jam: Number(document.getElementById('set-hours').value) || 24,
           maks_perangkat: Number(document.getElementById('set-devices').value) || 2,
