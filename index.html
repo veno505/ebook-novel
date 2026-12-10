@@ -464,8 +464,321 @@
     }
 
     // ============================================================================
-    // 3. PRIVATE STORAGE (IndexedDB) UNTUK FILE PDF, COVER, BUKTI BAYAR & QRIS
+    // 3. FIREBASE FIRESTORE CLOUD SYNC & PRIVATE STORAGE (HP <-> LAPTOP REAL-TIME)
     // ============================================================================
+
+    const FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyBRqtDo6I0JRBxV-2Cr4D0W8xRr0rDYXpI',
+      authDomain: 'keuangan-project-91d0a.firebaseapp.com',
+      projectId: 'keuangan-project-91d0a',
+      storageBucket: 'keuangan-project-91d0a.firebasestorage.app',
+      messagingSenderId: '412887443168',
+      appId: '1:412887443168:web:bb38eb69e2b677df805285',
+      measurementId: 'G-95KQYRMYCC',
+    };
+
+    const CloudSync = (() => {
+      const DATA_COLLECTION = 'pustakapdf_data';
+      const FILES_COLLECTION = 'pustakapdf_files';
+      const CHUNK_SIZE = 600000;
+      const DOC_MAP = {
+        products: { key: STORAGE_KEYS.PRODUCTS, isArray: true },
+        orders: { key: STORAGE_KEYS.ORDERS, isArray: true },
+        tokens: { key: STORAGE_KEYS.TOKENS, isArray: true },
+        sessions: { key: STORAGE_KEYS.SESSIONS, isArray: true },
+        settings: { key: STORAGE_KEYS.SETTINGS, isArray: false },
+        email_logs: { key: STORAGE_KEYS.EMAIL_LOGS, isArray: true },
+      };
+
+      let sdk = null;
+      let db = null;
+      let ready = false;
+      let realtimeStarted = false;
+      let suppressRemoteCount = 0;
+      let renderDebounce = null;
+      const clientInstanceId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+      function uint8ToBase64(bytes) {
+        const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        let binary = '';
+        const step = 0x8000;
+        for (let i = 0; i < arr.length; i += step) {
+          binary += String.fromCharCode.apply(null, arr.subarray(i, i + step));
+        }
+        return btoa(binary);
+      }
+
+      function base64ToUint8(b64) {
+        const binary = atob(b64);
+        const len = binary.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function compressImageDataUrl(dataUrl, maxDim = 1000, quality = 0.76) {
+        return new Promise((resolve) => {
+          if (
+            typeof dataUrl !== 'string' ||
+            !dataUrl.startsWith('data:image/') ||
+            dataUrl.startsWith('data:image/svg+xml') ||
+            dataUrl.length <= 260000
+          ) {
+            resolve(dataUrl);
+            return;
+          }
+          const img = new Image();
+          img.onload = () => {
+            try {
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (w > maxDim || h > maxDim) {
+                const ratio = Math.min(maxDim / w, maxDim / h);
+                w = Math.max(1, Math.round(w * ratio));
+                h = Math.max(1, Math.round(h * ratio));
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            } catch {
+              resolve(dataUrl);
+            }
+          };
+          img.onerror = () => resolve(dataUrl);
+          img.src = dataUrl;
+        });
+      }
+
+      async function init() {
+        if (ready && db) return true;
+        try {
+          const [appMod, fsMod] = await Promise.all([
+            import('https://www.gstatic.com/firebasejs/12.17.0/firebase-app.js'),
+            import('https://www.gstatic.com/firebasejs/12.17.0/firebase-firestore.js'),
+          ]);
+          const app = appMod.initializeApp(FIREBASE_CONFIG);
+          db = fsMod.getFirestore(app);
+          sdk = fsMod;
+          ready = true;
+          return true;
+        } catch (err) {
+          console.error('Gagal inisialisasi Firebase Cloud:', err);
+          return false;
+        }
+      }
+
+      async function pullAll() {
+        if (!ready || !db) return { hasCloudProducts: false };
+        let hasCloudProducts = false;
+        try {
+          const entries = Object.entries(DOC_MAP);
+          const snaps = await Promise.all(
+            entries.map(([docName]) => sdk.getDoc(sdk.doc(db, DATA_COLLECTION, docName)))
+          );
+          entries.forEach(([docName, cfg], idx) => {
+            const snap = snaps[idx];
+            if (!snap.exists()) return;
+            const raw = snap.data();
+            if (cfg.isArray && Array.isArray(raw.items)) {
+              SafeStorage.setItem(cfg.key, JSON.stringify(raw.items));
+              if (docName === 'products' && raw.items.length > 0) {
+                hasCloudProducts = true;
+              }
+            } else if (!cfg.isArray && raw.data && typeof raw.data === 'object') {
+              SafeStorage.setItem(cfg.key, JSON.stringify(raw.data));
+            }
+          });
+        } catch (err) {
+          console.error('Gagal menarik data dari Firebase Cloud:', err);
+        }
+        return { hasCloudProducts };
+      }
+
+      async function pushDoc(docName, value) {
+        if (!ready || !db || !DOC_MAP[docName]) return;
+        const cfg = DOC_MAP[docName];
+        try {
+          suppressRemoteCount++;
+          const payload = cfg.isArray
+            ? { items: Array.isArray(value) ? value : [], updated_at: Date.now(), client_id: clientInstanceId }
+            : { data: value || {}, updated_at: Date.now(), client_id: clientInstanceId };
+          await sdk.setDoc(sdk.doc(db, DATA_COLLECTION, docName), payload);
+        } catch (err) {
+          console.error(`Gagal menyimpan ${docName} ke Firebase Cloud:`, err);
+        } finally {
+          setTimeout(() => {
+            suppressRemoteCount = Math.max(0, suppressRemoteCount - 1);
+          }, 400);
+        }
+      }
+
+      async function pushAllLocal() {
+        if (!ready || !db) return;
+        await Promise.all([
+          pushDoc('products', DB.getProducts()),
+          pushDoc('orders', DB.getOrders()),
+          pushDoc('tokens', DB.getTokens()),
+          pushDoc('sessions', DB.getSessions()),
+          pushDoc('settings', DB.getSettings()),
+          pushDoc('email_logs', DB.getEmailLogs()),
+        ]);
+      }
+
+      function scheduleAutoRefresh(docName, prevOrdersCount) {
+        const path = runtimeState.currentPath || '/';
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        const modalOpen = !document.getElementById('modal-root').classList.contains('hidden');
+        const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+
+        if (docName === 'orders' && path.startsWith('/admin') && DB.getOrders().length > prevOrdersCount) {
+          showToast('Pesanan baru masuk dari Cloud!', 'info');
+        }
+
+        if (isTyping || modalOpen) return;
+
+        const shouldRefresh =
+          path.startsWith('/admin/dashboard') ||
+          path.startsWith('/admin/pesanan') ||
+          path.startsWith('/cek-pesanan') ||
+          path.startsWith('/bayar/') ||
+          (docName === 'products' && (path === '/' || path.startsWith('/admin/produk'))) ||
+          (docName === 'settings' && path.startsWith('/admin/pengaturan'));
+
+        if (!shouldRefresh) return;
+        clearTimeout(renderDebounce);
+        renderDebounce = setTimeout(() => {
+          handleRoute(runtimeState.currentPath);
+        }, 250);
+      }
+
+      function startRealtimeSync() {
+        if (!ready || !db || realtimeStarted) return;
+        realtimeStarted = true;
+
+        Object.entries(DOC_MAP).forEach(([docName, cfg]) => {
+          sdk.onSnapshot(
+            sdk.doc(db, DATA_COLLECTION, docName),
+            (snap) => {
+              if (!snap.exists()) return;
+              const raw = snap.data();
+              if (raw.client_id === clientInstanceId && suppressRemoteCount > 0) return;
+
+              const prevOrdersCount = docName === 'orders' ? DB.getOrders().length : 0;
+              const prevSerialized = SafeStorage.getItem(cfg.key);
+              const nextSerialized = cfg.isArray
+                ? JSON.stringify(Array.isArray(raw.items) ? raw.items : [])
+                : JSON.stringify(raw.data || {});
+
+              if (prevSerialized === nextSerialized) return;
+              SafeStorage.setItem(cfg.key, nextSerialized);
+              scheduleAutoRefresh(docName, prevOrdersCount);
+            },
+            (err) => {
+              console.warn(`Realtime sync ${docName} terhenti:`, err.message);
+            }
+          );
+        });
+      }
+
+      async function saveFile(key, value) {
+        if (!ready || !db || !key || key === 'private_qris_default') return;
+        try {
+          let kind = 'string';
+          let serialized = '';
+
+          if (value instanceof Uint8Array || value instanceof ArrayBuffer) {
+            kind = 'bytes';
+            serialized = uint8ToBase64(value);
+          } else if (typeof value === 'string') {
+            kind = 'string';
+            serialized = await compressImageDataUrl(value);
+          } else {
+            return;
+          }
+
+          if (serialized.length <= CHUNK_SIZE) {
+            await sdk.setDoc(sdk.doc(db, FILES_COLLECTION, key), {
+              kind,
+              chunked: false,
+              data: serialized,
+              updated_at: Date.now(),
+            });
+          } else {
+            const chunkCount = Math.ceil(serialized.length / CHUNK_SIZE);
+            for (let i = 0; i < chunkCount; i++) {
+              const part = serialized.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+              await sdk.setDoc(sdk.doc(db, FILES_COLLECTION, `${key}__chunk_${i}`), {
+                data: part,
+              });
+            }
+            await sdk.setDoc(sdk.doc(db, FILES_COLLECTION, key), {
+              kind,
+              chunked: true,
+              chunkCount,
+              updated_at: Date.now(),
+            });
+          }
+        } catch (err) {
+          console.error(`Gagal menyimpan file ${key} ke Firebase Cloud:`, err);
+        }
+      }
+
+      async function getFile(key) {
+        if (!ready || !db || !key || key === 'private_qris_default') return null;
+        try {
+          const metaSnap = await sdk.getDoc(sdk.doc(db, FILES_COLLECTION, key));
+          if (!metaSnap.exists()) return null;
+          const meta = metaSnap.data();
+
+          let serialized = '';
+          if (meta.chunked && meta.chunkCount > 0) {
+            const chunkPromises = [];
+            for (let i = 0; i < meta.chunkCount; i++) {
+              chunkPromises.push(sdk.getDoc(sdk.doc(db, FILES_COLLECTION, `${key}__chunk_${i}`)));
+            }
+            const chunkSnaps = await Promise.all(chunkPromises);
+            serialized = chunkSnaps.map((s) => (s.exists() ? s.data().data || '' : '')).join('');
+          } else {
+            serialized = meta.data || '';
+          }
+
+          if (!serialized) return null;
+          return meta.kind === 'bytes' ? base64ToUint8(serialized) : serialized;
+        } catch (err) {
+          console.error(`Gagal mengambil file ${key} dari Firebase Cloud:`, err);
+          return null;
+        }
+      }
+
+      async function removeFile(key) {
+        if (!ready || !db || !key || key === 'private_qris_default') return;
+        try {
+          await sdk.deleteDoc(sdk.doc(db, FILES_COLLECTION, key));
+        } catch {
+          // Abaikan jika dokumen tidak ada
+        }
+      }
+
+      return {
+        init,
+        pullAll,
+        pushDoc,
+        pushAllLocal,
+        startRealtimeSync,
+        saveFile,
+        getFile,
+        removeFile,
+        compressImageDataUrl,
+        isReady: () => ready,
+      };
+    })();
 
     const PrivateStorage = (() => {
       const DB_NAME = 'PustakaPDF_PrivateStorage';
@@ -497,7 +810,7 @@
         return dbPromise;
       }
 
-      async function save(key, value) {
+      async function saveLocal(key, value) {
         memoryFallback.set(key, value);
         try {
           const db = await openDB();
@@ -512,34 +825,62 @@
         }
       }
 
+      async function save(key, value, options = {}) {
+        const finalValue =
+          typeof value === 'string' && key !== 'private_qris_default'
+            ? await CloudSync.compressImageDataUrl(value)
+            : value;
+        await saveLocal(key, finalValue);
+        if (!options.skipCloud) {
+          await CloudSync.saveFile(key, finalValue);
+        }
+        return key;
+      }
+
       async function get(key) {
+        if (!key) return null;
+        if (key === 'private_qris_default') {
+          return createDefaultQrisDataUrl();
+        }
         if (memoryFallback.has(key)) return memoryFallback.get(key);
+        let localVal = null;
         try {
           const db = await openDB();
-          return await new Promise((resolve, reject) => {
+          localVal = await new Promise((resolve, reject) => {
             const tx = db.transaction(STORE_NAME, 'readonly');
             const req = tx.objectStore(STORE_NAME).get(key);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => reject(req.error);
           });
-        } catch (err) {
-          return null;
+        } catch {
+          localVal = null;
         }
+        if (localVal) {
+          memoryFallback.set(key, localVal);
+          return localVal;
+        }
+        const cloudVal = await CloudSync.getFile(key);
+        if (cloudVal) {
+          await saveLocal(key, cloudVal);
+          return cloudVal;
+        }
+        return null;
       }
 
       async function remove(key) {
         memoryFallback.delete(key);
         try {
           const db = await openDB();
-          return await new Promise((resolve, reject) => {
+          await new Promise((resolve, reject) => {
             const tx = db.transaction(STORE_NAME, 'readwrite');
             tx.objectStore(STORE_NAME).delete(key);
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
           });
-        } catch (err) {
-          return;
+        } catch {
+          // Abaikan error lokal
         }
+        await CloudSync.removeFile(key);
       }
 
       return { save, get, remove };
@@ -734,26 +1075,30 @@
       getProducts() {
         return JSON.parse(SafeStorage.getItem(STORAGE_KEYS.PRODUCTS) || '[]');
       },
-      saveProducts(list) {
+      saveProducts(list, opts = {}) {
         SafeStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(list));
+        if (!opts.skipCloud) CloudSync.pushDoc('products', list);
       },
       getOrders() {
         return JSON.parse(SafeStorage.getItem(STORAGE_KEYS.ORDERS) || '[]');
       },
-      saveOrders(list) {
+      saveOrders(list, opts = {}) {
         SafeStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(list));
+        if (!opts.skipCloud) CloudSync.pushDoc('orders', list);
       },
       getTokens() {
         return JSON.parse(SafeStorage.getItem(STORAGE_KEYS.TOKENS) || '[]');
       },
-      saveTokens(list) {
+      saveTokens(list, opts = {}) {
         SafeStorage.setItem(STORAGE_KEYS.TOKENS, JSON.stringify(list));
+        if (!opts.skipCloud) CloudSync.pushDoc('tokens', list);
       },
       getSessions() {
         return JSON.parse(SafeStorage.getItem(STORAGE_KEYS.SESSIONS) || '[]');
       },
-      saveSessions(list) {
+      saveSessions(list, opts = {}) {
         SafeStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(list));
+        if (!opts.skipCloud) CloudSync.pushDoc('sessions', list);
       },
       getSettings() {
         const def = {
@@ -768,8 +1113,9 @@
         const saved = JSON.parse(SafeStorage.getItem(STORAGE_KEYS.SETTINGS) || 'null');
         return saved ? { ...def, ...saved } : def;
       },
-      saveSettings(settings) {
+      saveSettings(settings, opts = {}) {
         SafeStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        if (!opts.skipCloud) CloudSync.pushDoc('settings', settings);
       },
       getEmailLogs() {
         return JSON.parse(SafeStorage.getItem(STORAGE_KEYS.EMAIL_LOGS) || '[]');
@@ -777,7 +1123,9 @@
       addEmailLog(entry) {
         const logs = this.getEmailLogs();
         logs.unshift({ id: generateId('mail'), sent_at: new Date().toISOString(), ...entry });
-        SafeStorage.setItem(STORAGE_KEYS.EMAIL_LOGS, JSON.stringify(logs.slice(0, 40)));
+        const sliced = logs.slice(0, 40);
+        SafeStorage.setItem(STORAGE_KEYS.EMAIL_LOGS, JSON.stringify(sliced));
+        CloudSync.pushDoc('email_logs', sliced);
       },
       getMyOrders() {
         return JSON.parse(SafeStorage.getItem(STORAGE_KEYS.MY_ORDERS) || '[]');
@@ -956,24 +1304,43 @@
       SafeStorage.setItem(STORAGE_KEYS.NOVEL_CATALOG_VER, 'v3');
     }
 
-    // Inisialisasi data awal (Seed) jika pertama kali dibuka
-    async function seedInitialDataIfNeeded() {
+    // Inisialisasi data awal (Seed) jika belum ada di Cloud maupun lokal
+    async function seedInitialDataIfNeeded(cloudHasProducts = false) {
       const isMigratingV3 = SafeStorage.getItem(STORAGE_KEYS.NOVEL_CATALOG_VER) !== 'v3';
       const settings = DB.getSettings();
-      if (isMigratingV3) {
+      if (!cloudHasProducts && isMigratingV3) {
         settings.kontak_admin = '081229923834';
         settings.qris_image_path = 'private_qris_default';
       }
-      DB.saveSettings(settings);
+      DB.saveSettings(settings, { skipCloud: cloudHasProducts });
 
       const existingQris = await PrivateStorage.get(settings.qris_image_path);
-      if (!existingQris || isMigratingV3) {
-        await PrivateStorage.save(settings.qris_image_path, createDefaultQrisDataUrl());
+      if (!existingQris || (!cloudHasProducts && isMigratingV3)) {
+        await PrivateStorage.save(settings.qris_image_path, createDefaultQrisDataUrl(), { skipCloud: true });
+      }
+
+      if (cloudHasProducts) {
+        // Pastikan aset cover & PDF demo default tersedia di cache lokal bila belum diunggah khusus ke cloud
+        const novels = getFeaturedNovelsConfig();
+        for (const n of novels) {
+          const existingCover = await PrivateStorage.get(n.cover_url);
+          if (!existingCover) {
+            await PrivateStorage.save(n.cover_url, createCoverSvgDataUrl(n.coverMeta), { skipCloud: true });
+          }
+          const existingPdf = await PrivateStorage.get(n.file_path);
+          if (!existingPdf) {
+            const pdfBytes = generateRealDemoPdfBytes(n.judul, n.chapters);
+            if (pdfBytes) await PrivateStorage.save(n.file_path, pdfBytes, { skipCloud: true });
+          }
+        }
+        SafeStorage.setItem(STORAGE_KEYS.NOVEL_CATALOG_VER, 'v3');
+        return;
       }
 
       const existingProducts = DB.getProducts();
       if (existingProducts.length > 0) {
         await ensureFeaturedNovelsSeeded();
+        await CloudSync.pushAllLocal();
         return;
       }
 
@@ -982,15 +1349,15 @@
       // Simpan cover SVG & file PDF asli untuk setiap produk demo ke IndexedDB
       const cleanProducts = [];
       for (const p of demoProducts) {
-        await PrivateStorage.save(p.cover_url, createCoverSvgDataUrl(p.coverMeta));
+        await PrivateStorage.save(p.cover_url, createCoverSvgDataUrl(p.coverMeta), { skipCloud: true });
         const pdfBytes = generateRealDemoPdfBytes(p.judul, p.chapters);
         if (pdfBytes) {
-          await PrivateStorage.save(p.file_path, pdfBytes);
+          await PrivateStorage.save(p.file_path, pdfBytes, { skipCloud: true });
         }
         const { coverMeta, chapters, ...productRow } = p;
         cleanProducts.push(productRow);
       }
-      DB.saveProducts(cleanProducts);
+      DB.saveProducts(cleanProducts, { skipCloud: true });
 
       // Seed 2 Pesanan Demo agar dashboard admin & viewer langsung siap diuji
       const demoProofKey = 'proof_demo_order_1';
@@ -1033,23 +1400,27 @@
           disetujui_pada: new Date(now - 17 * 3600000).toISOString(),
         },
       ];
-      DB.saveOrders(demoOrders);
+      DB.saveOrders(demoOrders, { skipCloud: true });
 
       // Seed 1 Token aktif untuk pesanan Lunas demo (bisa langsung dicoba di Cek Pesanan atau Admin)
-      DB.saveTokens([
-        {
-          id: 'tokrec_demo_1',
-          order_id: 'ord_demo_2',
-          token: 'tok_demo_siti_2026abc',
-          aktif: true,
-          maks_perangkat: 2,
-          dibuat_pada: new Date(now - 17 * 3600000).toISOString(),
-          dicabut_pada: null,
-        },
-      ]);
+      DB.saveTokens(
+        [
+          {
+            id: 'tokrec_demo_1',
+            order_id: 'ord_demo_2',
+            token: 'tok_demo_siti_2026abc',
+            aktif: true,
+            maks_perangkat: 2,
+            dibuat_pada: new Date(now - 17 * 3600000).toISOString(),
+            dicabut_pada: null,
+          },
+        ],
+        { skipCloud: true }
+      );
 
       DB.rememberMyOrder('PDF-261209-1054', 'siti.rahma@contoh.id');
       SafeStorage.setItem(STORAGE_KEYS.NOVEL_CATALOG_VER, 'v3');
+      await CloudSync.pushAllLocal();
     }
 
     // ============================================================================
@@ -1897,6 +2268,12 @@
             errEl.textContent = 'Silakan pilih gambar screenshot bukti pembayaran terlebih dahulu.';
             errEl.classList.remove('hidden');
             return;
+          }
+
+          const submitBtn = document.getElementById('btn-submit-proof');
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Mengunggah bukti ke Cloud...';
           }
 
           const proofKey = `proof_${order.id}_${Date.now()}`;
@@ -3785,7 +4162,25 @@
       if (runtimeState.appInitialized) return;
       runtimeState.appInitialized = true;
       try {
-        await seedInitialDataIfNeeded();
+        const appEl = document.getElementById('app');
+        if (appEl) {
+          appEl.innerHTML = `
+            <div class="min-h-screen flex flex-col items-center justify-center p-6 text-slate-600 bg-[#F8FAFC]">
+              <div class="w-10 h-10 rounded-full border-4 border-blue-200 border-t-[#1E3A8A] animate-spin mb-3"></div>
+              <p class="text-sm font-semibold text-[#1E3A8A]">Menyinkronkan data dengan Firebase Cloud...</p>
+            </div>
+          `;
+        }
+        const cloudOk = await CloudSync.init();
+        let hasCloudProducts = false;
+        if (cloudOk) {
+          const pullRes = await CloudSync.pullAll();
+          hasCloudProducts = pullRes.hasCloudProducts;
+        }
+        await seedInitialDataIfNeeded(hasCloudProducts);
+        if (cloudOk) {
+          CloudSync.startRealtimeSync();
+        }
         const initialPath =
           location.hash && location.hash.startsWith('#/') ? location.hash.slice(1) : '/';
         await handleRoute(initialPath);
